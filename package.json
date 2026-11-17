@@ -1,0 +1,32 @@
+{
+  "name": "discordia-music",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bot de música de Discordia: comandos in-chat (!) y audio real en canales de voz (LiveKit + yt-dlp/ffmpeg)",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "bootstrap": "tsx scripts/bootstrap-bot.ts",
+    "test": "tsx --import ./test/setup-env.ts --test test/unit/*.test.ts",
+    "test:coverage": "node --import tsx --import ./test/setup-env.ts --test --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-exclude=\"src/generated/**\" --test-coverage-lines=70 --test-coverage-branches=60 --test-coverage-functions=70 test/unit/*.test.ts"
+  },
+  "dependencies": {
+    "@livekit/rtc-node": "^1.1.0",
+    "amqplib": "^2.0.1",
+    "dotenv": "^16.4.7",
+    "pino": "^9.6.0",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@types/amqplib": "^0.10.8",
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
