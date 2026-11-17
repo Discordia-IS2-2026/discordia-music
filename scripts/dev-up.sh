@@ -86,7 +86,7 @@ echo "▶ Estado:"
 cat <<'EOF'
 
 ✔ Listo.
-  · Health del bot:  http://localhost:4050/readyz
+  · Health del bot:  http://localhost:4055/readyz
   · Logs del bot:    cd discordia-music && ./scripts/dev-logs.sh music
   · Bajar todo:      cd discordia-music && ./scripts/dev-down.sh
 

@@ -48,7 +48,7 @@ export class GatewayClient {
   }
 
   /** Se une a un servidor por código de invitación: `POST /invites/:code/join`. */
-  async joinInvite(code: string): Promise<unknown> {
+  async joinInvite(code: string): Promise<{ serverId: string; alreadyMember: boolean }> {
     return this.request('POST', `/invites/${encodeURIComponent(code)}/join`);
   }
 

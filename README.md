@@ -54,8 +54,11 @@ npm run bootstrap
 npm run dev
 ```
 
-Para agregar el bot a un servidor: creá una invitación desde la app y usá ese código como
-`BOT_INVITE_CODE` (o `POST /invites/:code/join` con el token del bot).
+Para agregar el bot a un servidor: desde la web, entrá al servidor y usá **Invitar bot de
+música** en la barra lateral. La web crea la invitación y le pide al bot que se una; si el
+bot está apagado, muestra el código para configurarlo como `BOT_INVITE_CODE`. También podés
+hacerlo a mano: creá una invitación desde la app y usá ese código como `BOT_INVITE_CODE`
+(o `POST /invites/:code/join` con el token del bot).
 
 ## Comandos
 
@@ -99,7 +102,7 @@ Qué hace:
 
 El bot **se registra solo** la primera vez (no hace falta crear la cuenta a mano). Después:
 
-- Health: `http://localhost:4050/readyz`
+- Health: `http://localhost:4055/readyz`
 - Logs: `./scripts/dev-logs.sh music`
 - Bajar: `./scripts/dev-down.sh`
 

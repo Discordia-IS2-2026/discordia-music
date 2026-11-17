@@ -9,6 +9,8 @@ export interface AppConfig {
   port: number;
   /** Gateway de Discordia: autenticación, servidores, mensajería y voz (vía proxy). */
   gatewayUrl: string;
+  /** Secreto compartido con el gateway para aceptar `/music/join` (opcional en local). */
+  internalServiceToken: string | undefined;
   /** Base de discordia-voice. El bot le pide el token de voz directo (ver README). */
   voiceServiceUrl: string;
   bot: {
@@ -71,8 +73,9 @@ const trimSlash = (url: string): string => url.replace(/\/$/, '');
 export const loadConfig = (env: Env): AppConfig => ({
   nodeEnv: (env.NODE_ENV ?? 'development') as NodeEnv,
   logLevel: env.LOG_LEVEL ?? 'info',
-  port: intFromEnv(env, 'PORT', 4050),
+  port: intFromEnv(env, 'PORT', 4055),
   gatewayUrl: trimSlash(env.GATEWAY_URL ?? 'http://localhost:3000'),
+  internalServiceToken: env.INTERNAL_SERVICE_TOKEN || undefined,
   voiceServiceUrl: trimSlash(env.VOICE_SERVICE_URL ?? 'http://localhost:4040'),
 
   bot: {

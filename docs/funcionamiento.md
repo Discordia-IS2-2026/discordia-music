@@ -57,7 +57,8 @@ prefijo de comando.
 | `src/voice/livekit.ts` | Conexión a la sala de LiveKit y publicación de la pista de audio. |
 | `src/voice/player.ts` | Reproductor de un servidor: conecta, reproduce, pausa y saltea. |
 | `src/voice/audioStream.ts` | Convierte PCM en frames de 10 ms y los envía al `AudioSource`. |
-| `src/health.ts` | Servidor HTTP de salud (`/livez`, `/readyz`). |
+| `src/http/joinHandler.ts` | Endpoint `POST /music/join` para que la web agregue el bot con una invitación. |
+| `src/health.ts` | Servidor HTTP de salud (`/livez`, `/readyz`) y handlers extra. |
 
 ## Flujo de un comando
 
@@ -127,6 +128,24 @@ infra `voice` se publica en el puerto **4041** porque el 4040 del host lo usa
 `notifications`; por eso `VOICE_SERVICE_URL` apunta a `http://localhost:4041`
 cuando corre todo en la misma máquina con `network_mode: host`.
 
+## Invitación desde la web
+
+La web tiene una acción **Invitar bot de música** en la barra lateral del
+servidor. El flujo es:
+
+1. La web crea una invitación con el usuario logueado:
+   `POST /servers/:serverId/invites`.
+2. Llama `POST /music/join` al gateway con `{ code }`.
+3. El gateway valida el JWT y proxya a este servicio (con `x-internal-token` si
+   `INTERNAL_SERVICE_TOKEN` está configurado).
+4. `joinHandler` canjea el código con la cuenta del bot
+   (`POST /invites/:code/join`) y refresca la cache de membresía.
+5. La web muestra que el bot se unió. Si el bot está apagado, muestra el código
+   para configurarlo a mano como `BOT_INVITE_CODE`.
+
+El endpoint vive en el mismo puerto de salud (`PORT`, por defecto 4055) y solo
+acepta `POST /music/join`; el resto sigue siendo `/livez`, `/readyz` o 404.
+
 ## Estado y salud
 
 - La cola y la canción actual viven **en memoria**, por servidor. Un reinicio
@@ -145,8 +164,9 @@ cuando corre todo en la misma máquina con `network_mode: host`.
 |---|---|---|
 | `NODE_ENV` | `development` | Entorno de ejecución. |
 | `LOG_LEVEL` | `info` | Nivel de Pino. |
-| `PORT` | `4050` | Puerto del servidor de salud. |
+| `PORT` | `4055` | Puerto del servidor de salud. |
 | `GATEWAY_URL` | `http://localhost:3000` | Gateway de Discordia. |
+| `INTERNAL_SERVICE_TOKEN` | vacío | Secreto compartido con el gateway para `/music/join`. |
 | `VOICE_SERVICE_URL` | `http://localhost:4040` | Base de `discordia-voice` (en compose: 4041). |
 | `BOT_NAME` | `MusicBot` | Nombre de la cuenta si hay que registrarla. |
 | `BOT_EMAIL` | — (requerido) | Email de la cuenta del bot. |
