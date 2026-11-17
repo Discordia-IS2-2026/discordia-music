@@ -24,5 +24,5 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
 
-EXPOSE 4050
+EXPOSE 4055
 CMD ["node", "dist/index.js"]
