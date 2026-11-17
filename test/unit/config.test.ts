@@ -10,7 +10,7 @@ test('loadConfig exige BOT_EMAIL y BOT_PASSWORD', () => {
 
 test('loadConfig aplica defaults', () => {
   const config = loadConfig({ BOT_EMAIL: 'x@y.z', BOT_PASSWORD: 'pw' });
-  assert.equal(config.port, 4050);
+  assert.equal(config.port, 4055);
   assert.equal(config.gatewayUrl, 'http://localhost:3000');
   assert.equal(config.voiceServiceUrl, 'http://localhost:4040');
   assert.equal(config.bot.commandPrefix, '!');
