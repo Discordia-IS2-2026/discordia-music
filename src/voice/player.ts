@@ -1,5 +1,6 @@
 import type { Readable } from 'node:stream';
 
+import type { MediaConfig } from '../config.js';
 import { loggerFor } from '../logger.js';
 import { spawnAudioStream } from '../media/youtube.js';
 import { AudioStream } from './audioStream.js';
@@ -9,7 +10,7 @@ import { LivekitConnection } from './livekit.js';
 export interface ServerPlayerDeps {
   serverId: string;
   voice: VoiceClient;
-  media: { ytdlpPath: string; ffmpegPath: string };
+  media: MediaConfig;
   /** Se llama cuando una canción termina sola (para pasar a la siguiente). */
   onTrackFinished: (serverId: string) => void;
   /** Se llama si LiveKit nos desconecta (red, expulsión, canal borrado). */
@@ -81,11 +82,7 @@ export class ServerPlayer {
       const source = this.connection?.audioSource;
       if (!source) throw new Error('no hay conexión de voz activa');
       this.stopStream();
-      const process = spawnAudioStream(
-        query,
-        this.deps.media.ytdlpPath,
-        this.deps.media.ffmpegPath,
-      );
+      const process = spawnAudioStream(query, this.deps.media, this.deps.media.ffmpegPath);
       this._paused = false;
       this.stream = new AudioStream(
         process.stdout as Readable,
