@@ -1,5 +1,6 @@
 import type { Logger } from 'pino';
 
+import type { MediaConfig } from '../config.js';
 import { loggerFor } from '../logger.js';
 import type { Track } from '../types.js';
 import type { VoiceClient } from '../voice/client.js';
@@ -7,7 +8,7 @@ import { ServerPlayer } from '../voice/player.js';
 
 export interface MusicManagerDeps {
   voice: VoiceClient;
-  media: { ytdlpPath: string; ffmpegPath: string };
+  media: MediaConfig;
 }
 
 interface Session {

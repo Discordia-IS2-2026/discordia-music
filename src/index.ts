@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+
 import { BotAuth } from './bot/auth.js';
 import { GatewayClient } from './bot/gateway.js';
 import { MembershipCache } from './bot/membership.js';
@@ -38,7 +40,23 @@ const main = async (): Promise<void> => {
     }
   }
 
-  // 4) Voz + cola.
+  // 4) Voz + cola. Antes, avisar si faltan las cookies de yt-dlp: sin ellas
+  // YouTube bloquea la extracción desde IPs de datacenter y el bot no reproduce.
+  const cookiesFile = config.media.cookiesFile;
+  if (cookiesFile) {
+    if (existsSync(cookiesFile)) {
+      log.info({ cookiesFile }, 'yt-dlp usará cookies para autenticarse en YouTube');
+    } else {
+      log.warn(
+        { cookiesFile },
+        'no encuentro el archivo de cookies de yt-dlp: YouTube puede rechazar la extracción desde este servidor (ver docs/youtube.md)',
+      );
+    }
+  }
+  if (config.media.proxy) {
+    log.info({ proxy: config.media.proxy }, 'yt-dlp usará un proxy');
+  }
+
   const voice = new VoiceClient(config.voiceServiceUrl, () => auth.ensureToken());
   const manager = new MusicManager({ voice, media: config.media });
 

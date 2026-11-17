@@ -80,7 +80,7 @@ const play: Handler = async (args, ctx) => {
 
   let track: Track;
   try {
-    const meta = await resolveTrack(query, ctx.config.media.ytdlpPath);
+    const meta = await resolveTrack(query, ctx.config.media);
     track = {
       id: meta.id,
       title: meta.title,
