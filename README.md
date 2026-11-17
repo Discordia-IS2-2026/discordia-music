@@ -83,6 +83,8 @@ El resto de los comandos funcionan en el servidor donde el bot ya esté conectad
 
 Ver [`.env.example`](.env.example). Las importantes: `GATEWAY_URL`, `VOICE_SERVICE_URL`,
 `BOT_EMAIL`, `BOT_PASSWORD`, `BOT_INVITE_CODE`, `RABBITMQ_URL`, `COMMAND_PREFIX`.
+Para YouTube desde un servidor, además: `YTDLP_COOKIES_FILE` / `YTDLP_PROXY`
+(ver [YouTube desde un servidor](#youtube-desde-un-servidor)).
 
 ## Levantarlo todo junto (Docker)
 
@@ -115,6 +117,13 @@ cd discordia-infra && docker compose -f docker-compose.yml -f docker-compose.mus
 
 El bot corre con `network_mode: host` para que el WebRTC de LiveKit funcione en una sola máquina;
 por eso habla con todo por `localhost` y `voice` se publica en **4041** (el 4040 del host lo usa notifications).
+
+## YouTube desde un servidor
+
+YouTube bloquea la extracción sin sesión iniciada cuando la IP es de datacenter
+(AWS, VPS): `Sign in to confirm you’re not a bot`. Se resuelve con cookies de una
+cuenta descartable o con un proxy residencial. Procedimiento completo, renovación
+y diagnóstico en [`docs/youtube.md`](docs/youtube.md).
 
 ## Decisiones y límites
 

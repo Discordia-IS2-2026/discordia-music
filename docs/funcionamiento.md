@@ -102,6 +102,10 @@ yt-dlp (mejor audio) ──► ffmpeg (PCM s16le 48 kHz estéreo) ──► Audi
   matan los procesos y limpian la cola del `AudioSource`.
 - La pista se publica como `SOURCE_MICROPHONE` para que LiveKit la trate como
   audio de voz normal.
+- `yt-dlp` recibe opcionalmente cookies y/o proxy (`YTDLP_COOKIES_FILE`,
+  `YTDLP_PROXY`). Desde una IP de datacenter YouTube pide sesión
+  (`Sign in to confirm you’re not a bot`) y sin eso no hay audio: ver
+  [`youtube.md`](youtube.md).
 
 ## Membresía y alcance
 
