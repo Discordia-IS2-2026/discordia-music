@@ -6,6 +6,7 @@ import { parseCommand, resolveCommandName } from './commands/parser.js';
 import { config } from './config.js';
 import { CommandConsumer } from './events/consumer.js';
 import { createHealthServer } from './health.js';
+import { createJoinHandler } from './http/joinHandler.js';
 import { loggerFor } from './logger.js';
 import { MusicManager } from './music/manager.js';
 import type { CommandContext } from './commands/handlers.js';
@@ -93,18 +94,27 @@ const main = async (): Promise<void> => {
   });
   await consumer.start();
 
-  // 6) Salud.
-  const health = createHealthServer([
-    { name: 'rabbitmq', run: async () => consumer.isReady },
-    { name: 'membership', run: async () => membership.isReady },
-    {
-      name: 'bot-auth',
-      run: async () => {
-        await auth.ensureToken();
-        return auth.userId !== null;
+  // 6) Salud + invitación desde la web.
+  const join = createJoinHandler({
+    joinInvite: (code) => gateway.joinInvite(code),
+    refreshMembership: () => membership.refresh(),
+    internalToken: config.internalServiceToken,
+    log: loggerFor('join'),
+  });
+  const health = createHealthServer(
+    [
+      { name: 'rabbitmq', run: async () => consumer.isReady },
+      { name: 'membership', run: async () => membership.isReady },
+      {
+        name: 'bot-auth',
+        run: async () => {
+          await auth.ensureToken();
+          return auth.userId !== null;
+        },
       },
-    },
-  ]);
+    ],
+    [join],
+  );
   health.listen(config.port, () => log.info({ port: config.port }, 'servidor de salud escuchando'));
 
   // 7) Apagado ordenado.

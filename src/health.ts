@@ -5,6 +5,12 @@ export interface HealthCheck {
   run: () => Promise<boolean>;
 }
 
+/** Handler adicional (p. ej. /music/join). Devuelve true si atendió la request. */
+export type ExtraRequestHandler = (
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+) => Promise<boolean> | boolean;
+
 const json = (res: http.ServerResponse, status: number, body: unknown): void => {
   const payload = JSON.stringify(body);
   res.writeHead(status, { 'content-type': 'application/json' });
@@ -14,10 +20,21 @@ const json = (res: http.ServerResponse, status: number, body: unknown): void => 
 /**
  * Servidor de salud. `/livez` no toca dependencias; `/readyz` corre los checks
  * (RabbitMQ, cache de membresía, sesión del bot) y nombra el que falla.
+ *
+ * Los `handlers` extra se evalúan antes del ruteo de salud; así el bot puede
+ * exponer endpoints propios (por ejemplo, la invitación desde la web) en el
+ * mismo puerto.
  */
-export const createHealthServer = (checks: HealthCheck[]): http.Server =>
+export const createHealthServer = (
+  checks: HealthCheck[],
+  handlers: ExtraRequestHandler[] = [],
+): http.Server =>
   http.createServer((req, res) => {
     void (async () => {
+      for (const handler of handlers) {
+        if (await handler(req, res)) return;
+      }
+
       if (req.method !== 'GET') {
         json(res, 405, { detail: 'method not allowed' });
         return;
