@@ -1,6 +1,6 @@
 import type { AppConfig } from '../config.js';
 import type { MembershipCache } from '../bot/membership.js';
-import { resolveTrack } from '../media/youtube.js';
+import { resolveTrack } from '../media/ytdlp.js';
 import type { MusicManager } from '../music/manager.js';
 import type { Track } from '../types.js';
 import type { VoiceClient } from '../voice/client.js';

@@ -2,7 +2,7 @@ import type { Readable } from 'node:stream';
 
 import type { MediaConfig } from '../config.js';
 import { loggerFor } from '../logger.js';
-import { spawnAudioStream } from '../media/youtube.js';
+import { spawnAudioStream } from '../media/ytdlp.js';
 import { AudioStream } from './audioStream.js';
 import type { VoiceClient } from './client.js';
 import { LivekitConnection } from './livekit.js';
