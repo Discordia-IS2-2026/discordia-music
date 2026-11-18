@@ -9,7 +9,7 @@ Tiene dos capacidades:
 - **Comandos in-chat (Fase 1)**: escucha los mensajes de los canales de texto,
   detecta el prefijo `!` y responde en el mismo canal.
 - **Audio real (Fase 2)**: se une a un canal de voz (LiveKit), extrae audio de
-  YouTube con `yt-dlp` + `ffmpeg` y lo publica como una pista de voz más.
+  SoundCloud con `yt-dlp` + `ffmpeg` y lo publica como una pista de voz más.
 
 ## Arquitectura
 
@@ -52,7 +52,7 @@ prefijo de comando.
 | `src/commands/parser.ts` | Parsea `!comando args` y resuelve alias. |
 | `src/commands/handlers.ts` | Implementación de cada comando y armado de la respuesta. |
 | `src/music/manager.ts` | Estado musical por servidor: cola, canción actual y reproductor. |
-| `src/media/youtube.ts` | Metadata con `yt-dlp -j` y pipeline de audio `yt-dlp → ffmpeg`. |
+| `src/media/ytdlp.ts` | Metadata con `yt-dlp -j` y pipeline de audio `yt-dlp → ffmpeg`. |
 | `src/voice/client.ts` | Cliente de `discordia-voice` (join y participantes) con JWT propio. |
 | `src/voice/livekit.ts` | Conexión a la sala de LiveKit y publicación de la pista de audio. |
 | `src/voice/player.ts` | Reproductor de un servidor: conecta, reproduce, pausa y saltea. |
@@ -72,7 +72,7 @@ prefijo de comando.
 6. En `play`:
    - Busca el canal de voz donde está el autor consultando participantes en
      `discordia-voice` (o reusa la sesión activa del servidor).
-   - Resuelve la canción con `yt-dlp -j` (URL o búsqueda `ytsearch1`).
+   - Resuelve la canción con `yt-dlp -j` (URL o búsqueda `scsearch1` en SoundCloud).
    - Se conecta al canal de voz y encola la canción.
    - Si no había nada sonando, arranca el pipeline de audio.
 7. La respuesta se publica como el bot con `POST /channels/:id/messages` del
@@ -102,10 +102,9 @@ yt-dlp (mejor audio) ──► ffmpeg (PCM s16le 48 kHz estéreo) ──► Audi
   matan los procesos y limpian la cola del `AudioSource`.
 - La pista se publica como `SOURCE_MICROPHONE` para que LiveKit la trate como
   audio de voz normal.
-- `yt-dlp` recibe opcionalmente cookies y/o proxy (`YTDLP_COOKIES_FILE`,
-  `YTDLP_PROXY`). Desde una IP de datacenter YouTube pide sesión
-  (`Sign in to confirm you’re not a bot`) y sin eso no hay audio: ver
-  [`youtube.md`](youtube.md).
+- La fuente es **SoundCloud** (`scsearch1`), no YouTube: desde la IP de un
+  servidor YouTube exige sesión y PO token, y no entrega audio. `yt-dlp` acepta
+  opcionalmente `YTDLP_PROXY` si alguna canción está restringida por región.
 
 ## Membresía y alcance
 
@@ -184,6 +183,7 @@ acepta `POST /music/join`; el resto sigue siendo `/livez`, `/readyz` o 404.
 | `MUSIC_VOICE_ENABLED` | `true` | Habilita los comandos de audio. |
 | `YTDLP_PATH` | `yt-dlp` | Binario de yt-dlp. |
 | `FFMPEG_PATH` | `ffmpeg` | Binario de ffmpeg. |
+| `YTDLP_PROXY` | vacío | Proxy opcional para yt-dlp (`socks5://`, `http://`). |
 | `MUSIC_MAX_QUEUE` | `50` | Tope de canciones en cola por servidor. |
 
 ## Comandos
