@@ -10,7 +10,7 @@ import {
   parseTrackJson,
   resolveTrack,
   type YtdlpOptions,
-} from '../../src/media/youtube.js';
+} from '../../src/media/ytdlp.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'ytdlp-fake-'));
 
@@ -26,7 +26,7 @@ const fakeYtdlp = (name: string, body: string): string => {
 
 const base: YtdlpOptions = { ytdlpPath: 'yt-dlp' };
 
-test('buildYtdlpArgs agrega cookies, proxy y extractor-args sólo si están', () => {
+test('buildYtdlpArgs agrega el proxy sólo si está configurado', () => {
   assert.deepEqual(buildYtdlpArgs(base, ['-j', 'consulta']), [
     '--no-warnings',
     '--quiet',
@@ -34,49 +34,31 @@ test('buildYtdlpArgs agrega cookies, proxy y extractor-args sólo si están', ()
     'consulta',
   ]);
 
-  assert.deepEqual(
-    buildYtdlpArgs(
-      {
-        ...base,
-        cookiesFile: '/data/ytdlp/cookies.txt',
-        proxy: 'http://proxy:8080',
-        extractorArgs: 'youtube:player_client=tv',
-      },
-      ['-j'],
-    ),
-    [
-      '--no-warnings',
-      '--quiet',
-      '--cookies',
-      '/data/ytdlp/cookies.txt',
-      '--proxy',
-      'http://proxy:8080',
-      '--extractor-args',
-      'youtube:player_client=tv',
-      '-j',
-    ],
-  );
+  assert.deepEqual(buildYtdlpArgs({ ...base, proxy: 'socks5://proxy:1080' }, ['-j']), [
+    '--no-warnings',
+    '--quiet',
+    '--proxy',
+    'socks5://proxy:1080',
+    '-j',
+  ]);
 });
 
-test('describeYtdlpError explica el bloqueo por bot de YouTube', () => {
-  const straight = describeYtdlpError(
-    "ERROR: [youtube] abc: Sign in to confirm you're not a bot.",
-  );
-  const curly = describeYtdlpError(
-    'ERROR: [youtube] abc: Sign in to confirm you’re not a bot. This helps protect our community.',
-  );
-  for (const message of [straight, curly]) {
-    assert.match(message ?? '', /cookies/i);
-    assert.match(message ?? '', /docs\/youtube\.md/);
-  }
-});
-
-test('describeYtdlpError distingue restricción de edad y video privado', () => {
+test('describeYtdlpError explica que no se encontró la canción', () => {
   assert.match(
-    describeYtdlpError('ERROR: [youtube] abc: Sign in to confirm your age') ?? '',
-    /restricción de edad/,
+    describeYtdlpError('ERROR: Unable to download webpage: HTTP Error 404: Not Found') ?? '',
+    /No encontré esa canción en SoundCloud/,
   );
-  assert.match(describeYtdlpError('ERROR: Private video. Sign in') ?? '', /privado/);
+});
+
+test('describeYtdlpError distingue un link inválido y un fallo de red', () => {
+  assert.match(
+    describeYtdlpError('ERROR: Unsupported URL: ftp://x') ?? '',
+    /no es válido/,
+  );
+  assert.match(
+    describeYtdlpError('ERROR: Unable to download webpage: timed out') ?? '',
+    /No pude conectarme/,
+  );
 });
 
 test('describeYtdlpError devuelve null para errores desconocidos', () => {
@@ -90,17 +72,32 @@ test('resolveTrack falla con un mensaje claro si yt-dlp no existe', async () => 
   );
 });
 
-test('resolveTrack traduce el bloqueo por bot en vez de mostrar el stderr crudo', async () => {
+test('resolveTrack busca en SoundCloud (scsearch1) cuando no es una URL', async () => {
   const ytdlp = fakeYtdlp(
-    'bot-check',
-    "echo \"ERROR: [youtube] abc: Sign in to confirm you're not a bot.\" >&2\nexit 1",
+    'busqueda',
+    `case "$*" in
+  *scsearch1*) echo '{"id":"1","title":"Creep","duration":200,"webpage_url":"https://soundcloud.com/x/creep"}' ;;
+  *) echo "ERROR: no se pasó scsearch1" >&2; exit 1 ;;
+esac`,
   );
 
-  await assert.rejects(() => resolveTrack('radiohead', { ytdlpPath: ytdlp }), (error: Error) => {
-    assert.match(error.message, /cookies/i);
-    assert.doesNotMatch(error.message, /^yt-dlp salió con código/);
-    return true;
-  });
+  const meta = await resolveTrack('radiohead', { ytdlpPath: ytdlp });
+  assert.equal(meta.title, 'Creep');
+  assert.equal(meta.webpageUrl, 'https://soundcloud.com/x/creep');
+});
+
+test('resolveTrack no busca cuando recibe una URL', async () => {
+  const ytdlp = fakeYtdlp(
+    'url',
+    `case "$*" in
+  *scsearch1*) echo "ERROR: no corresponde buscar" >&2; exit 1 ;;
+  *soundcloud.com*) echo '{"id":"9","title":"Directo","duration":10,"webpage_url":"https://soundcloud.com/x/directo"}' ;;
+  *) exit 1 ;;
+esac`,
+  );
+
+  const meta = await resolveTrack('https://soundcloud.com/x/directo', { ytdlpPath: ytdlp });
+  assert.equal(meta.id, '9');
 });
 
 test('resolveTrack avisa cuando la búsqueda no tiene resultados', async () => {
@@ -112,30 +109,29 @@ test('resolveTrack avisa cuando la búsqueda no tiene resultados', async () => {
   );
 });
 
-test('resolveTrack devuelve la metadata del primer resultado', async () => {
+test('resolveTrack traduce el 404 en vez de mostrar el stderr crudo', async () => {
   const ytdlp = fakeYtdlp(
-    'ok',
-    `echo '{"id":"abc","title":"Numb","duration":185,"webpage_url":"https://youtu.be/abc"}'`,
+    'no-existe',
+    'echo "ERROR: Unable to download webpage: HTTP Error 404: Not Found" >&2\nexit 1',
   );
 
-  assert.deepEqual(await resolveTrack('numb', { ytdlpPath: ytdlp }), {
-    id: 'abc',
-    title: 'Numb',
-    durationSec: 185,
-    webpageUrl: 'https://youtu.be/abc',
+  await assert.rejects(() => resolveTrack('asdf', { ytdlpPath: ytdlp }), (error: Error) => {
+    assert.match(error.message, /No encontré esa canción en SoundCloud/);
+    assert.doesNotMatch(error.message, /^yt-dlp salió con código/);
+    return true;
   });
 });
 
 test('parseTrackJson toma la primera línea (primer resultado)', () => {
   const stdout = [
-    '{"id":"abc","title":"Numb","duration":185,"webpage_url":"https://youtu.be/abc"}',
+    '{"id":"abc","title":"Numb","duration":185,"webpage_url":"https://soundcloud.com/a/numb"}',
     '{"id":"def","title":"Otro","duration":100}',
   ].join('\n');
   assert.deepEqual(parseTrackJson(stdout), {
     id: 'abc',
     title: 'Numb',
     durationSec: 185,
-    webpageUrl: 'https://youtu.be/abc',
+    webpageUrl: 'https://soundcloud.com/a/numb',
   });
 });
 
