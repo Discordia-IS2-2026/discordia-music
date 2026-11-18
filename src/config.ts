@@ -6,16 +6,8 @@ export type NodeEnv = 'development' | 'test' | 'production';
 export interface MediaConfig {
   ytdlpPath: string;
   ffmpegPath: string;
-  /**
-   * Archivo de cookies (formato Netscape) para que YouTube no pida
-   * verificación. Necesario desde IPs de datacenter, donde el extractor sin
-   * sesión recibe "Sign in to confirm you're not a bot".
-   */
-  cookiesFile: string | undefined;
-  /** Proxy para yt-dlp (`http://host:puerto`, `socks5://...`). Alternativa a las cookies. */
+  /** Proxy para yt-dlp (`http://host:puerto`, `socks5://...`). Opcional. */
   proxy: string | undefined;
-  /** Argumentos extra del extractor (ej. `youtube:player_client=default,tv`). */
-  extractorArgs: string | undefined;
   /** Tope de canciones en la cola por servidor. */
   maxQueue: number;
 }
@@ -107,9 +99,7 @@ export const loadConfig = (env: Env): AppConfig => ({
   media: {
     ytdlpPath: env.YTDLP_PATH || 'yt-dlp',
     ffmpegPath: env.FFMPEG_PATH || 'ffmpeg',
-    cookiesFile: env.YTDLP_COOKIES_FILE || undefined,
     proxy: env.YTDLP_PROXY || undefined,
-    extractorArgs: env.YTDLP_EXTRACTOR_ARGS || undefined,
     maxQueue: intFromEnv(env, 'MUSIC_MAX_QUEUE', 50),
   },
   voice: {

@@ -10,15 +10,12 @@ export interface TrackMeta {
 }
 
 /**
- * Opciones de yt-dlp. `cookiesFile` y `proxy` son la salida cuando YouTube
- * bloquea la extracción ("Sign in to confirm you're not a bot"), algo habitual
- * desde IPs de datacenter (AWS, GCP, etc.).
+ * Opciones de yt-dlp. `proxy` es opcional: SoundCloud no bloquea por IP, pero
+ * algunas canciones sólo están disponibles en ciertas regiones.
  */
 export interface YtdlpOptions {
   ytdlpPath: string;
-  cookiesFile?: string | undefined;
   proxy?: string | undefined;
-  extractorArgs?: string | undefined;
 }
 
 const log = loggerFor('yt-dlp');
@@ -36,35 +33,25 @@ interface RunResult {
  */
 export const describeYtdlpError = (stderr: string): string | null => {
   const text = stderr.toLowerCase();
-  // El chequeo de edad también empieza con "Sign in to confirm", así que va
-  // antes que el de bot para no reportar el motivo equivocado.
-  if (text.includes('confirm your age') || text.includes('inappropriate for some users')) {
-    return 'Ese video tiene restricción de edad y YouTube no lo entrega sin una sesión iniciada.';
-  }
-  if (text.includes('not a bot') || text.includes('sign in to confirm')) {
-    return 'YouTube pidió confirmar la cuenta, algo que pasa desde IPs de datacenter como la de este servidor. Faltan las cookies del bot (YTDLP_COOKIES_FILE) o un proxy (YTDLP_PROXY): ver docs/youtube.md.';
-  }
-  if (text.includes('private video')) {
-    return 'Ese video es privado.';
-  }
-  if (text.includes('video unavailable')) {
-    return 'Ese video no está disponible en YouTube.';
+  if (text.includes('404') || text.includes('not found')) {
+    return 'No encontré esa canción en SoundCloud.';
   }
   if (text.includes('unsupported url') || text.includes('is not a valid url')) {
-    return 'Ese link no es válido o YouTube no lo reconoce.';
+    return 'Ese link no es válido o yt-dlp no lo reconoce.';
+  }
+  if (text.includes('unable to download webpage') || text.includes('timed out')) {
+    return 'No pude conectarme con SoundCloud. Probá de nuevo en un rato.';
   }
   return null;
 };
 
 /**
- * Argumentos comunes a todas las invocaciones: silencio, cookies, proxy y
- * argumentos del extractor. `extra` son los específicos de cada operación.
+ * Argumentos comunes a todas las invocaciones: silencio y proxy opcional.
+ * `extra` son los específicos de cada operación.
  */
 export const buildYtdlpArgs = (options: YtdlpOptions, extra: string[]): string[] => {
   const args = ['--no-warnings', '--quiet'];
-  if (options.cookiesFile) args.push('--cookies', options.cookiesFile);
   if (options.proxy) args.push('--proxy', options.proxy);
-  if (options.extractorArgs) args.push('--extractor-args', options.extractorArgs);
   return [...args, ...extra];
 };
 
@@ -101,12 +88,12 @@ const run = (command: string, args: string[]): Promise<RunResult> =>
   });
 
 /**
- * Resuelve metadata de una canción con `yt-dlp -j` (un JSON por video).
- * Acepta una URL de YouTube o una búsqueda libre (usa `ytsearch1`).
+ * Resuelve metadata de una canción con `yt-dlp -j` (un JSON por resultado).
+ * Acepta una URL o una búsqueda libre en SoundCloud (`scsearch1`).
  */
 export const resolveTrack = async (query: string, options: YtdlpOptions): Promise<TrackMeta> => {
   const extra = ['-j', '--no-playlist'];
-  if (!isUrl(query)) extra.push('--default-search', 'ytsearch1');
+  if (!isUrl(query)) extra.push('--default-search', 'scsearch1');
   extra.push(query);
 
   const { stdout, stderr } = await run(options.ytdlpPath, buildYtdlpArgs(options, extra));
@@ -163,7 +150,7 @@ export const spawnAudioStream = (
   ffmpegPath: string,
 ): AudioProcess => {
   const ytArgs = ['-f', 'bestaudio/best', '--no-playlist', '-o', '-'];
-  if (!isUrl(query)) ytArgs.push('--default-search', 'ytsearch1');
+  if (!isUrl(query)) ytArgs.push('--default-search', 'scsearch1');
   ytArgs.push(query);
 
   const ytdlp = spawn(options.ytdlpPath, buildYtdlpArgs(options, ytArgs), {
@@ -190,7 +177,7 @@ export const spawnAudioStream = (
   });
 
   // En streaming no hay respuesta al usuario a quien contarle el fallo, así que
-  // el motivo (cookies faltantes, video bloqueado) queda en el log.
+  // el motivo queda en el log.
   const ytErr: string[] = [];
   ytdlp.stderr.on('data', (chunk: Buffer) => {
     ytErr.push(chunk.toString('utf8'));

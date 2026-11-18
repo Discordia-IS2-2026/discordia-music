@@ -3,7 +3,7 @@
 Bot de música para Discordia. Dos capacidades:
 
 - **In-chat (Fase 1)**: comandos con prefijo (`!`) en canales de texto; el bot responde ahí mismo.
-- **Audio real (Fase 2)**: se une al canal de voz (LiveKit) y reproduce audio de YouTube con
+- **Audio real (Fase 2)**: se une al canal de voz (LiveKit) y reproduce audio de SoundCloud con
   `yt-dlp` + `ffmpeg`.
 
 No hay un bot "drop-in" para Discordia (la plataforma es propia), así que este servicio se
@@ -35,7 +35,7 @@ mensaje creado ──▶ exchange discordia.messaging (routing key message.creat
 ## Requisitos
 
 - Node ≥ 24.
-- `ffmpeg` (decodifica a PCM) y `yt-dlp` (extrae el audio de YouTube) en el PATH, o en Docker
+- `ffmpeg` (decodifica a PCM) y `yt-dlp` (extrae el audio de SoundCloud) en el PATH, o en Docker
   (la imagen ya los trae).
 - Un backend Discordia andando (gateway, servers, messaging, users, RabbitMQ) y, para el audio,
   discordia-voice + LiveKit.
@@ -83,8 +83,7 @@ El resto de los comandos funcionan en el servidor donde el bot ya esté conectad
 
 Ver [`.env.example`](.env.example). Las importantes: `GATEWAY_URL`, `VOICE_SERVICE_URL`,
 `BOT_EMAIL`, `BOT_PASSWORD`, `BOT_INVITE_CODE`, `RABBITMQ_URL`, `COMMAND_PREFIX`.
-Para YouTube desde un servidor, además: `YTDLP_COOKIES_FILE` / `YTDLP_PROXY`
-(ver [YouTube desde un servidor](#youtube-desde-un-servidor)).
+Opcional para el audio: `YTDLP_PROXY` (proxy para yt-dlp).
 
 ## Levantarlo todo junto (Docker)
 
@@ -118,12 +117,20 @@ cd discordia-infra && docker compose -f docker-compose.yml -f docker-compose.mus
 El bot corre con `network_mode: host` para que el WebRTC de LiveKit funcione en una sola máquina;
 por eso habla con todo por `localhost` y `voice` se publica en **4041** (el 4040 del host lo usa notifications).
 
-## YouTube desde un servidor
+## Por qué SoundCloud
 
-YouTube bloquea la extracción sin sesión iniciada cuando la IP es de datacenter
-(AWS, VPS): `Sign in to confirm you’re not a bot`. Se resuelve con cookies de una
-cuenta descartable o con un proxy residencial. Procedimiento completo, renovación
-y diagnóstico en [`docs/youtube.md`](docs/youtube.md).
+YouTube bloquea la extracción de audio cuando el bot corre en una IP de datacenter
+(AWS, VPS): `Sign in to confirm you’re not a bot`. Las cookies de una cuenta no
+alcanzan, porque además exige un PO token, y los clientes que zafan del chequeo no
+entregan formatos (`No video formats found!`).
+
+SoundCloud no tiene ese problema: `yt-dlp` busca y extrae audio sin sesión desde
+cualquier IP. Por eso el bot usa **solo SoundCloud**: la búsqueda de `!play` va con
+`scsearch1` y el streaming sale del mismo resultado. Las URLs directas de SoundCloud
+también funcionan.
+
+Si en algún momento se quiere volver a YouTube, hace falta un proxy residencial
+(`YTDLP_PROXY`) o un proveedor de PO tokens; no es un cambio de flags.
 
 ## Decisiones y límites
 
