@@ -205,8 +205,14 @@ acepta `POST /music/join`; el resto sigue siendo `/livez`, `/readyz` o 404.
 ## Límites y decisiones
 
 - **Sin embeds**: Discordia no soporta embeds; las respuestas son texto plano.
-- **Una instancia por bot**: dos procesos con la misma cuenta pelean por la
-  identidad en LiveKit y se expulsan mutuamente.
+- **Un proceso, varios servidores a la vez**: el bot mantiene una conexión de
+  voz por servidor (`MusicManager` → un `ServerPlayer` por servidor). Para que
+  voz no lo saque de un canal al entrar a otro, la cuenta tiene que estar marcada
+  como bot en discordia-users (`BOT_ACCOUNT_EMAILS` con el email del bot): así su
+  access token trae `bot: true` y discordia-voice no le aplica el "un canal por
+  usuario". Si no está marcada, el bot lo avisa al arrancar.
+- **Un solo proceso por cuenta**: dos procesos con la misma cuenta entrando al
+  mismo canal pelean por la identidad en LiveKit y se expulsan mutuamente.
 - **Cola en memoria**: no hay persistencia; reiniciar el bot vacía las colas.
 - **Permisos v1**: hoy alcanza con ser miembro (`check-membership`). Cuando
   `discordia-servers` publique permisos v2, el bot hereda `CONNECT_VOICE` sin

@@ -46,6 +46,15 @@ export class BotAuth {
     return this._name;
   }
 
+  /**
+   * true si discordia-users marcó la cuenta como bot (claim `bot` del access
+   * token). Sin eso, discordia-voice la trata como un usuario y la saca de un
+   * canal al entrar a otro: el bot solo podría sonar en un servidor a la vez.
+   */
+  get isServiceAccount(): boolean {
+    return this.accessToken !== null && hasBotClaim(this.accessToken);
+  }
+
   /** Token válido, renovando o logueando si hace falta. */
   async ensureToken(): Promise<string> {
     if (this.accessToken && Date.now() < this.expiresAt - 30_000) {
@@ -132,6 +141,21 @@ export class BotAuth {
     this.expiresAt = Date.now() + session.expires_in * 1000;
   }
 }
+
+/**
+ * Lee el claim `bot` del JWT sin verificar la firma: es solo para avisar en los
+ * logs. Quien decide de verdad es discordia-voice, que sí verifica el token.
+ */
+export const hasBotClaim = (token: string): boolean => {
+  const part = token.split('.')[1];
+  if (!part) return false;
+  try {
+    const payload = JSON.parse(Buffer.from(part, 'base64url').toString('utf8')) as { bot?: unknown };
+    return payload.bot === true;
+  } catch {
+    return false;
+  }
+};
 
 const safeText = async (response: Response): Promise<string> => {
   try {
