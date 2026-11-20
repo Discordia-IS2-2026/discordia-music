@@ -19,7 +19,16 @@ const main = async (): Promise<void> => {
   // 1) Sesión del bot (cuenta normal). Falla rápido si no puede loguearse.
   const auth = new BotAuth(config.gatewayUrl, config.bot.name, config.bot.email, config.bot.password);
   await auth.ensureToken();
-  log.info({ userId: auth.userId, name: auth.name }, 'bot autenticado');
+  log.info(
+    { userId: auth.userId, name: auth.name, serviceAccount: auth.isServiceAccount },
+    'bot autenticado',
+  );
+  if (!auth.isServiceAccount) {
+    log.warn(
+      'la cuenta no está marcada como bot en discordia-users (agregá su email a BOT_ACCOUNT_EMAILS): ' +
+        'voz la trata como un usuario y solo puede estar en un canal a la vez',
+    );
+  }
 
   const gateway = new GatewayClient(auth, config.gatewayUrl);
 
