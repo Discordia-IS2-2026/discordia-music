@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import type { MembershipCache } from '../../src/bot/membership.js';
@@ -148,4 +151,34 @@ test('comando desconocido sugiere help', async () => {
   await handleCommand('banana', [], ctx);
   assert.match(replies[0] ?? '', /banana/);
   assert.match(replies[0] ?? '', /!help/);
+});
+
+test('play con link de YouTube aclara que suena la versión de SoundCloud', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'play-yt-'));
+  const ytdlp = join(dir, 'yt-dlp');
+  writeFileSync(
+    ytdlp,
+    `#!/bin/sh\necho '{"id":"sc","title":"Chayanne - Y tu te vas","duration":241,"webpage_url":"https://soundcloud.com/x/sc"}'\n`,
+  );
+  chmodSync(ytdlp, 0o755);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ title: 'Chayanne - Y Tú Te Vas', author_name: 'chayanneVEVO' }), {
+      status: 200,
+    })) as typeof fetch;
+  try {
+    const { ctx, replies } = makeContext(
+      baseSession({
+        voiceChannelId: 'voz-1',
+        player: { isConnected: true, isPlaying: false, isPaused: false },
+      }),
+    );
+    ctx.config.media.ytdlpPath = ytdlp;
+    await handleCommand('play', ['https://youtu.be/ODsqyfI5R28'], ctx);
+    assert.match(replies[0] ?? '', /▶ Reproduciendo: Chayanne - Y tu te vas \(4:01\)/);
+    assert.match(replies[0] ?? '', /versión de SoundCloud de «Chayanne - Y Tú Te Vas»/);
+  } finally {
+    globalThis.fetch = realFetch;
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

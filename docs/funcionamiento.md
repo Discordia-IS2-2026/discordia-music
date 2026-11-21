@@ -72,7 +72,9 @@ prefijo de comando.
 6. En `play`:
    - Busca el canal de voz donde está el autor consultando participantes en
      `discordia-voice` (o reusa la sesión activa del servidor).
-   - Resuelve la canción con `yt-dlp -j` (URL o búsqueda `scsearch1` en SoundCloud).
+   - Resuelve la canción con `yt-dlp -j`: búsqueda `scsearch5` en SoundCloud
+     (saltea las previews de 30 s), link de SoundCloud directo, o link de
+     YouTube convertido en búsqueda (título por oEmbed).
    - Se conecta al canal de voz y encola la canción.
    - Si no había nada sonando, arranca el pipeline de audio.
 7. La respuesta se publica como el bot con `POST /channels/:id/messages` del
@@ -102,7 +104,7 @@ yt-dlp (mejor audio) ──► ffmpeg (PCM s16le 48 kHz estéreo) ──► Audi
   matan los procesos y limpian la cola del `AudioSource`.
 - La pista se publica como `SOURCE_MICROPHONE` para que LiveKit la trate como
   audio de voz normal.
-- La fuente es **SoundCloud** (`scsearch1`), no YouTube: desde la IP de un
+- La fuente es **SoundCloud** (`scsearch5`), no YouTube: desde la IP de un
   servidor YouTube exige sesión y PO token, y no entrega audio. `yt-dlp` acepta
   opcionalmente `YTDLP_PROXY` si alguna canción está restringida por región.
 

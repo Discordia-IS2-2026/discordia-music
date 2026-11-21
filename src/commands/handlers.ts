@@ -79,6 +79,7 @@ const play: Handler = async (args, ctx) => {
   }
 
   let track: Track;
+  let fromYoutube: string | undefined;
   try {
     const meta = await resolveTrack(query, ctx.config.media);
     track = {
@@ -89,14 +90,20 @@ const play: Handler = async (args, ctx) => {
       requestedBy: ctx.authorId,
       requestedByName: ctx.authorName,
     };
+    fromYoutube = meta.fromYoutube;
   } catch (error) {
     return `No pude resolver esa canción: ${(error as Error).message}`;
   }
 
   const result = await ctx.manager.enqueue(ctx.serverId, ctx.channelId, voiceChannelId, track);
-  return result.started
+  const line = result.started
     ? `▶ Reproduciendo: ${track.title} (${formatDuration(track.durationSec)})`
     : `➕ En cola (#${result.position}): ${track.title} (${formatDuration(track.durationSec)})`;
+  // YouTube no deja reproducir desde el servidor: se avisa que es la versión de
+  // SoundCloud, por si no es exactamente la del video.
+  return fromYoutube
+    ? `${line}\nDe YouTube no puedo reproducir: es la versión de SoundCloud de «${fromYoutube}».`
+    : line;
 };
 
 const join: Handler = async (_args, ctx) => {
