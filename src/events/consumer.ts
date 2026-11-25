@@ -3,7 +3,7 @@ import type { Channel, ChannelModel, ConsumeMessage } from 'amqplib';
 import type { Logger } from 'pino';
 import { z } from 'zod';
 
-import type { MessageCreatedEvent } from '../types.js';
+import type { MessageCreatedEvent, MessageInteractionEvent } from '../types.js';
 
 /** Solo los campos que el bot usa de `message.created`. */
 const messageCreatedSchema = z.object({
@@ -14,6 +14,18 @@ const messageCreatedSchema = z.object({
   messageId: z.string().min(1).optional(),
 });
 
+/** `message.interaction`: alguien tocó un botón de un mensaje. */
+const messageInteractionSchema = z.object({
+  channelId: z.string().min(1),
+  messageId: z.string().min(1),
+  messageAuthorId: z.string().min(1),
+  componentId: z.string().min(1),
+  userId: z.string().min(1),
+  serverId: z.string().min(1).optional(),
+});
+
+const INTERACTION_KEY = 'message.interaction';
+
 export interface CommandConsumerDeps {
   url: string;
   exchange: string;
@@ -21,6 +33,8 @@ export interface CommandConsumerDeps {
   log: Logger;
   /** Procesa un mensaje. Si lanza, el mensaje va a la DLQ (no se reintenta en loop). */
   handle: (event: MessageCreatedEvent) => Promise<void>;
+  /** Botones tocados (`message.interaction`). Sin esto la cola no los recibe. */
+  handleInteraction?: (event: MessageInteractionEvent) => Promise<void>;
 }
 
 const RECONNECT_DELAY_MS = 5_000;
@@ -91,6 +105,7 @@ export class CommandConsumer {
       arguments: { 'x-dead-letter-exchange': dlx },
     });
     await channel.bindQueue(queue, exchange, 'message.created');
+    if (this.deps.handleInteraction) await channel.bindQueue(queue, exchange, INTERACTION_KEY);
     await channel.prefetch(10);
 
     await channel.consume(
@@ -108,6 +123,10 @@ export class CommandConsumer {
   }
 
   private async onMessage(channel: Channel, msg: ConsumeMessage): Promise<void> {
+    if (msg.fields.routingKey === INTERACTION_KEY) {
+      await this.onInteraction(channel, msg);
+      return;
+    }
     const event = this.parse(msg);
     if (!event) {
       this.deps.log.warn('message.created inválido, a DLQ');
@@ -121,6 +140,33 @@ export class CommandConsumer {
       this.deps.log.error({ err: error, channelId: event.channelId }, 'falló el manejo del comando, a DLQ');
       channel.nack(msg, false, false);
     }
+  }
+
+  private async onInteraction(channel: Channel, msg: ConsumeMessage): Promise<void> {
+    const event = this.parseWith(msg, messageInteractionSchema);
+    if (!event || !this.deps.handleInteraction) {
+      this.deps.log.warn('message.interaction inválido, a DLQ');
+      channel.nack(msg, false, false);
+      return;
+    }
+    try {
+      await this.deps.handleInteraction(event);
+      channel.ack(msg);
+    } catch (error) {
+      this.deps.log.error({ err: error, channelId: event.channelId }, 'falló el manejo del botón, a DLQ');
+      channel.nack(msg, false, false);
+    }
+  }
+
+  private parseWith<T>(msg: ConsumeMessage, schema: z.ZodType<T>): T | null {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(msg.content.toString('utf8'));
+    } catch {
+      return null;
+    }
+    const result = schema.safeParse(raw);
+    return result.success ? result.data : null;
   }
 
   private parse(msg: ConsumeMessage): MessageCreatedEvent | null {

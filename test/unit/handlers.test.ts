@@ -175,7 +175,8 @@ test('play con link de YouTube aclara que suena la versión de SoundCloud', asyn
     );
     ctx.config.media.ytdlpPath = ytdlp;
     await handleCommand('play', ['https://youtu.be/ODsqyfI5R28'], ctx);
-    assert.match(replies[0] ?? '', /▶ Reproduciendo: Chayanne - Y tu te vas \(4:01\)/);
+    // La canción la anuncia el reproductor (con botones); la respuesta solo aclara el origen.
+    assert.doesNotMatch(replies[0] ?? '', /Reproduciendo/);
     assert.match(replies[0] ?? '', /versión de SoundCloud de «Chayanne - Y Tú Te Vas»/);
   } finally {
     globalThis.fetch = realFetch;

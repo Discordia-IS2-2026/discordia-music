@@ -11,7 +11,7 @@ export interface CommandContext {
   channelId: string;
   authorId: string;
   authorName: string;
-  reply: (content: string) => Promise<void>;
+  reply: (content: string) => Promise<unknown>;
   manager: MusicManager;
   membership: MembershipCache;
   voice: VoiceClient;
@@ -96,14 +96,16 @@ const play: Handler = async (args, ctx) => {
   }
 
   const result = await ctx.manager.enqueue(ctx.serverId, ctx.channelId, voiceChannelId, track);
+  // Si arrancó ya, el reproductor (con ⏯️ ⏭️) lo anuncia: no se repite acá.
   const line = result.started
-    ? `▶ Reproduciendo: ${track.title} (${formatDuration(track.durationSec)})`
+    ? null
     : `➕ En cola (#${result.position}): ${track.title} (${formatDuration(track.durationSec)})`;
   // YouTube no deja reproducir desde el servidor: se avisa que es la versión de
   // SoundCloud, por si no es exactamente la del video.
-  return fromYoutube
-    ? `${line}\nDe YouTube no puedo reproducir: es la versión de SoundCloud de «${fromYoutube}».`
-    : line;
+  const note = fromYoutube
+    ? `De YouTube no puedo reproducir: es la versión de SoundCloud de «${fromYoutube}».`
+    : null;
+  return [line, note].filter(Boolean).join('\n');
 };
 
 const join: Handler = async (_args, ctx) => {
@@ -128,7 +130,8 @@ const skip: Handler = async (_args, ctx) => {
   if (!session.player?.isConnected) return 'No estoy en un canal de voz.';
   if (!session.current) return 'No hay nada sonando.';
   const next = await ctx.manager.skip(ctx.serverId);
-  return next ? `⏭ Ahora: ${next.title}` : '⏭ No queda nada más en la cola.';
+  // La siguiente la anuncia el reproductor nuevo.
+  return next ? '' : '⏭ No queda nada más en la cola.';
 };
 
 const pause: Handler = async (_args, ctx) => {

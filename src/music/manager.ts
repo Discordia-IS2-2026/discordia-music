@@ -9,6 +9,10 @@ import { ServerPlayer } from '../voice/player.js';
 export interface MusicManagerDeps {
   voice: VoiceClient;
   media: MediaConfig;
+  /** Arrancó a sonar `track` (primera de la cola, la siguiente o tras un skip). */
+  onTrackStarted?: (serverId: string, textChannelId: string | null, track: Track) => void;
+  /** No suena nada más: se terminó la cola, se cortó o el bot salió del canal. */
+  onPlaybackEnded?: (serverId: string) => void;
 }
 
 interface Session {
@@ -57,6 +61,19 @@ export class MusicManager {
     return Boolean(this.sessions.get(serverId)?.current);
   }
 
+  /** Hay una canción sonando y está en pausa. */
+  isPaused(serverId: string): boolean {
+    return Boolean(this.sessions.get(serverId)?.player?.isPaused);
+  }
+
+  private started(session: Session, track: Track): void {
+    this.deps.onTrackStarted?.(session.serverId, session.textChannelId, track);
+  }
+
+  private ended(serverId: string): void {
+    this.deps.onPlaybackEnded?.(serverId);
+  }
+
   /** Conecta (o reconecta) al canal de voz indicado. */
   async joinVoice(serverId: string, voiceChannelId: string): Promise<void> {
     const session = this.getSession(serverId);
@@ -80,6 +97,7 @@ export class MusicManager {
     if (!session.current) {
       session.current = track;
       await session.player!.play(track.query);
+      this.started(session, track);
       return { started: true, position: 0 };
     }
     session.queue.push(track);
@@ -95,6 +113,9 @@ export class MusicManager {
     if (next) {
       await session.player.play(next.query);
       this.log.info({ serverId, title: next.title }, 'reproduciendo siguiente canción');
+      this.started(session, next);
+    } else {
+      this.ended(serverId);
     }
   }
 
@@ -105,7 +126,12 @@ export class MusicManager {
     session.player.skip();
     const next = session.queue.shift() ?? null;
     session.current = next;
-    if (next) await session.player.play(next.query);
+    if (next) {
+      await session.player.play(next.query);
+      this.started(session, next);
+    } else {
+      this.ended(serverId);
+    }
     return next;
   }
 
@@ -130,6 +156,7 @@ export class MusicManager {
     session.player?.skip();
     session.current = null;
     session.queue = [];
+    this.ended(serverId);
   }
 
   /** Quita una canción de la cola por su índice (1-based). */
@@ -149,6 +176,7 @@ export class MusicManager {
     session.voiceChannelId = null;
     session.current = null;
     session.queue = [];
+    this.ended(serverId);
   }
 
   private createPlayer(serverId: string): ServerPlayer {
@@ -170,6 +198,7 @@ export class MusicManager {
     session.voiceChannelId = null;
     session.current = null;
     session.queue = [];
+    this.ended(serverId);
     this.log.warn({ serverId }, 'desconectado del canal de voz');
   }
 

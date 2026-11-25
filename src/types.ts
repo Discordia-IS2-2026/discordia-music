@@ -43,3 +43,22 @@ export interface MessageCreatedEvent {
   serverId?: string;
   messageId?: string;
 }
+
+/** Botón de un mensaje (contrato de discordia-messaging, "Botones"). */
+export interface MessageComponent {
+  type: 'button';
+  id: string;
+  label: string;
+  emoji?: string;
+}
+
+/** Evento message.interaction: alguien tocó un botón de un mensaje. */
+export interface MessageInteractionEvent {
+  channelId: string;
+  messageId: string;
+  /** El autor del mensaje: el bot solo atiende los suyos. */
+  messageAuthorId: string;
+  componentId: string;
+  userId: string;
+  serverId?: string;
+}
