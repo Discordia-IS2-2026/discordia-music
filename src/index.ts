@@ -1,5 +1,6 @@
 
 import { BotAuth } from './bot/auth.js';
+import { tryEnsureBotAvatar } from './bot/avatar.js';
 import { GatewayClient } from './bot/gateway.js';
 import { MembershipCache } from './bot/membership.js';
 import { handleCommand } from './commands/handlers.js';
@@ -29,6 +30,9 @@ const main = async (): Promise<void> => {
         'voz la trata como un usuario y solo puede estar en un canal a la vez',
     );
   }
+
+  // Foto de perfil del bot (assets/robot_icon.png) si todavía no tiene una. No bloquea el arranque.
+  await tryEnsureBotAvatar(config.gatewayUrl, await auth.ensureToken(), log);
 
   const gateway = new GatewayClient(auth, config.gatewayUrl);
 

@@ -23,6 +23,8 @@ RUN apt-get update \
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
+# Ícono del bot: se sube como su foto de perfil al arrancar (src/bot/avatar.ts).
+COPY assets ./assets
 
 EXPOSE 4055
 CMD ["node", "dist/index.js"]

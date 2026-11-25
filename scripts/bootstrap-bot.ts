@@ -1,5 +1,6 @@
 /**
- * Crea (si hace falta) y verifica la cuenta del bot, y opcionalmente la une a un
+ * Crea (si hace falta) y verifica la cuenta del bot, le pone el ícono de
+ * `assets/robot_icon.png` si no tiene foto, y opcionalmente la une a un
  * servidor por código de invitación.
  *
  *   GATEWAY_URL=http://localhost:3000 \
@@ -7,6 +8,7 @@
  *   BOT_NAME=MusicBot BOT_INVITE_CODE=abc123 \
  *   npm run bootstrap
  */
+import { ensureBotAvatar } from '../src/bot/avatar.js';
 import { loadConfig } from '../src/config.js';
 
 interface AuthSession {
@@ -51,6 +53,17 @@ const main = async (): Promise<void> => {
     }
     session = (await register.json()) as AuthSession;
     console.log(`Cuenta de bot creada: ${session.user.name} (${session.user.id})`);
+  }
+
+  try {
+    const avatar = await ensureBotAvatar(base, session.access_token);
+    console.log(
+      avatar === 'uploaded'
+        ? 'Ícono del bot (assets/robot_icon.png) puesto como foto de perfil.'
+        : 'El bot ya tenía foto de perfil: no la toqué.',
+    );
+  } catch (error) {
+    console.warn(`No se pudo poner el ícono del bot: ${String(error)}`);
   }
 
   if (config.bot.inviteCode) {
