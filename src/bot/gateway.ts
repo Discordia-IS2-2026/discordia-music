@@ -1,7 +1,7 @@
 import type { Logger } from 'pino';
 
 import { loggerFor } from '../logger.js';
-import type { ChannelInfo, PublicUser, ServerSummary } from '../types.js';
+import type { ChannelInfo, MessageComponent, PublicUser, ServerSummary } from '../types.js';
 import type { BotAuth } from './auth.js';
 
 export class GatewayError extends Error {
@@ -39,12 +39,39 @@ export class GatewayClient {
     return this.request<ChannelInfo[]>('GET', `/servers/${encodeURIComponent(serverId)}/channels`);
   }
 
-  /** Publica un mensaje como el bot: `POST /channels/:id/messages`. */
-  async sendMessage(channelId: string, content: string): Promise<void> {
-    await this.request('POST', `/channels/${encodeURIComponent(channelId)}/messages`, {
-      clientMsgId: crypto.randomUUID(),
-      content,
-    });
+  /**
+   * Publica un mensaje como el bot: `POST /channels/:id/messages`. Con
+   * `components`, el mensaje lleva botones (solo una cuenta bot puede). Devuelve
+   * el id del mensaje creado.
+   */
+  async sendMessage(
+    channelId: string,
+    content: string,
+    components?: readonly MessageComponent[],
+  ): Promise<{ messageId: string }> {
+    const message = await this.request<{ messageId: string }>(
+      'POST',
+      `/channels/${encodeURIComponent(channelId)}/messages`,
+      {
+        clientMsgId: crypto.randomUUID(),
+        content,
+        ...(components && components.length > 0 ? { components } : {}),
+      },
+    );
+    return { messageId: message.messageId };
+  }
+
+  /** Cambia los botones de un mensaje del bot (`[]` los saca): `PUT .../components`. */
+  async setComponents(
+    channelId: string,
+    messageId: string,
+    components: readonly MessageComponent[],
+  ): Promise<void> {
+    await this.request(
+      'PUT',
+      `/channels/${encodeURIComponent(channelId)}/messages/${encodeURIComponent(messageId)}/components`,
+      { components },
+    );
   }
 
   /** Se une a un servidor por código de invitación: `POST /invites/:code/join`. */

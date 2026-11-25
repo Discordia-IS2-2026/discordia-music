@@ -4,6 +4,7 @@ import { tryEnsureBotAvatar } from './bot/avatar.js';
 import { GatewayClient } from './bot/gateway.js';
 import { MembershipCache } from './bot/membership.js';
 import { handleCommand } from './commands/handlers.js';
+import { handleInteraction } from './commands/interactions.js';
 import { parseCommand, resolveCommandName } from './commands/parser.js';
 import { config } from './config.js';
 import { CommandConsumer } from './events/consumer.js';
@@ -11,6 +12,7 @@ import { createHealthServer } from './health.js';
 import { createJoinHandler } from './http/joinHandler.js';
 import { loggerFor } from './logger.js';
 import { MusicManager } from './music/manager.js';
+import { NowPlayingPanel } from './music/nowPlaying.js';
 import type { CommandContext } from './commands/handlers.js';
 import { VoiceClient } from './voice/client.js';
 
@@ -58,7 +60,16 @@ const main = async (): Promise<void> => {
   }
 
   const voice = new VoiceClient(config.voiceServiceUrl, () => auth.ensureToken());
-  const manager = new MusicManager({ voice, media: config.media });
+  // Reproductor en el chat: un mensaje con ⏯️ ⏭️ por canción (src/music/nowPlaying.ts).
+  const panel = new NowPlayingPanel(gateway, loggerFor('now-playing'));
+  const manager = new MusicManager({
+    voice,
+    media: config.media,
+    onTrackStarted: (serverId, textChannelId, track) => {
+      if (textChannelId) void panel.show(serverId, textChannelId, track);
+    },
+    onPlaybackEnded: (serverId) => void panel.retire(serverId),
+  });
 
   // Cache de nombres de autor para no pegarle a /users en cada comando.
   const authorNames = new Map<string, string>();
@@ -109,6 +120,16 @@ const main = async (): Promise<void> => {
       log.info({ command: parsed.name, serverId, channelId: event.channelId }, 'comando recibido');
       await handleCommand(resolveCommandName(parsed.name), parsed.args, ctx);
     },
+    handleInteraction: async (event) => {
+      log.info({ componentId: event.componentId, channelId: event.channelId }, 'botón del reproductor');
+      await handleInteraction(event, {
+        manager,
+        panel,
+        botUserId: () => auth.userId,
+        authorName,
+        reply: (channelId, content) => gateway.sendMessage(channelId, content),
+      });
+    },
   });
   await consumer.start();
 
@@ -145,6 +166,7 @@ const main = async (): Promise<void> => {
       membership.stop();
       health.close();
       await manager.shutdown().catch(() => undefined);
+      await panel.idle();
       await consumer.stop().catch(() => undefined);
     })().finally(() => process.exit(0));
   };
