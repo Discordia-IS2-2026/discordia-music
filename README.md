@@ -79,6 +79,12 @@ hacerlo a mano: creá una invitación desde la app y usá ese código como `BOT_
 Para `!play`, tenés que estar en un canal de voz (el bot deduce cuál por los participantes).
 El resto de los comandos funcionan en el servidor donde el bot ya esté conectado.
 
+**Salida por inactividad:** si el bot está en un canal de voz sin reproducir nada (se
+terminó la cola, alguien usó `!stop` o la música quedó en pausa) durante
+`MUSIC_IDLE_TIMEOUT_SECONDS` (2 minutos por defecto), sale solo y lo avisa en el último
+canal de texto donde se le habló. Si vuelve a sonar algo antes, la cuenta se cancela.
+`0` desactiva la salida automática.
+
 ## Variables de entorno
 
 Ver [`.env.example`](.env.example). Las importantes: `GATEWAY_URL`, `VOICE_SERVICE_URL`,

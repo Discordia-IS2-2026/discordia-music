@@ -17,6 +17,7 @@ test('loadConfig aplica defaults', () => {
   assert.equal(config.rabbitmq.messagingExchange, 'discordia.messaging');
   assert.equal(config.voice.enabled, true);
   assert.equal(config.media.maxQueue, 50);
+  assert.equal(config.voice.idleTimeoutSeconds, 120);
 });
 
 test('loadConfig respeta overrides y quita la barra final', () => {
@@ -27,11 +28,13 @@ test('loadConfig respeta overrides y quita la barra final', () => {
     COMMAND_PREFIX: '$',
     MUSIC_VOICE_ENABLED: 'false',
     MUSIC_MAX_QUEUE: '10',
+    MUSIC_IDLE_TIMEOUT_SECONDS: '0',
   });
   assert.equal(config.gatewayUrl, 'http://gw:3000');
   assert.equal(config.bot.commandPrefix, '$');
   assert.equal(config.voice.enabled, false);
   assert.equal(config.media.maxQueue, 10);
+  assert.equal(config.voice.idleTimeoutSeconds, 0);
 });
 
 test('loadConfig falla con enteros inválidos', () => {

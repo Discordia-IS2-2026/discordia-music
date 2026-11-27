@@ -46,6 +46,11 @@ export interface AppConfig {
   voice: {
     /** Si es false, los comandos de voz responden que el audio está deshabilitado. */
     enabled: boolean;
+    /**
+     * Segundos que el bot se queda en el canal sin reproducir (cola vacía o en pausa)
+     * antes de salir solo. 0 = no sale nunca por inactividad.
+     */
+    idleTimeoutSeconds: number;
   };
 }
 
@@ -104,6 +109,7 @@ export const loadConfig = (env: Env): AppConfig => ({
   },
   voice: {
     enabled: boolFromEnv(env, 'MUSIC_VOICE_ENABLED', true),
+    idleTimeoutSeconds: Math.max(0, intFromEnv(env, 'MUSIC_IDLE_TIMEOUT_SECONDS', 120)),
   },
 });
 

@@ -13,6 +13,13 @@ export interface MusicManagerDeps {
   onTrackStarted?: (serverId: string, textChannelId: string | null, track: Track) => void;
   /** No suena nada más: se terminó la cola, se cortó o el bot salió del canal. */
   onPlaybackEnded?: (serverId: string) => void;
+  /**
+   * Cuánto puede quedarse el bot en el canal sin reproducir (cola vacía o en pausa)
+   * antes de salir solo. 0 o sin definir = nunca sale por inactividad.
+   */
+  idleTimeoutMs?: number;
+  /** El bot salió solo del canal por inactividad (para avisar en el chat). */
+  onIdleLeft?: (serverId: string, textChannelId: string | null) => void;
 }
 
 interface Session {
@@ -22,6 +29,8 @@ interface Session {
   current: Track | null;
   queue: Track[];
   player: ServerPlayer | null;
+  /** Timer de salida por inactividad: corre mientras está conectado y no suena nada. */
+  idleTimer: NodeJS.Timeout | null;
 }
 
 export interface EnqueueResult {
@@ -51,6 +60,7 @@ export class MusicManager {
         current: null,
         queue: [],
         player: null,
+        idleTimer: null,
       };
       this.sessions.set(serverId, session);
     }
@@ -74,13 +84,63 @@ export class MusicManager {
     this.deps.onPlaybackEnded?.(serverId);
   }
 
+  /** Conectado pero sin reproducir: no hay canción, o la que hay está en pausa. */
+  private isIdle(session: Session): boolean {
+    if (!session.player?.isConnected) return false;
+    return !session.current || session.player.isPaused;
+  }
+
+  private clearIdle(session: Session): void {
+    if (session.idleTimer) clearTimeout(session.idleTimer);
+    session.idleTimer = null;
+  }
+
+  /**
+   * Reevalúa el timer de inactividad después de cualquier cambio de estado: si está
+   * inactivo y no había timer, lo arranca; si volvió a sonar, lo cancela. No reinicia
+   * un timer que ya corre (pausar dos veces no estira el plazo).
+   */
+  private refreshIdle(session: Session): void {
+    const timeout = this.deps.idleTimeoutMs ?? 0;
+    if (timeout <= 0 || !this.isIdle(session)) {
+      this.clearIdle(session);
+      return;
+    }
+    if (session.idleTimer) return;
+    session.idleTimer = setTimeout(() => {
+      session.idleTimer = null;
+      void this.leaveForIdle(session.serverId);
+    }, timeout);
+    // No retiene el proceso vivo en el apagado
+    session.idleTimer.unref?.();
+  }
+
+  private async leaveForIdle(serverId: string): Promise<void> {
+    const session = this.sessions.get(serverId);
+    // Pudo volver a sonar justo cuando vencía el timer
+    if (!session || !this.isIdle(session)) return;
+    const textChannelId = session.textChannelId;
+    try {
+      await this.leave(serverId);
+    } catch (err) {
+      this.log.warn({ err, serverId }, 'no se pudo salir del canal por inactividad');
+      return;
+    }
+    this.log.info({ serverId }, 'salí del canal de voz por inactividad');
+    this.deps.onIdleLeft?.(serverId, textChannelId);
+  }
+
   /** Conecta (o reconecta) al canal de voz indicado. */
   async joinVoice(serverId: string, voiceChannelId: string): Promise<void> {
     const session = this.getSession(serverId);
     session.voiceChannelId = voiceChannelId;
     const player = session.player ?? this.createPlayer(serverId);
     session.player = player;
-    await player.connect(voiceChannelId);
+    try {
+      await player.connect(voiceChannelId);
+    } finally {
+      this.refreshIdle(session);
+    }
   }
 
   /** Agrega una canción; si no hay nada sonando, arranca ya. */
@@ -96,7 +156,11 @@ export class MusicManager {
 
     if (!session.current) {
       session.current = track;
-      await session.player!.play(track.query);
+      try {
+        await session.player!.play(track.query);
+      } finally {
+        this.refreshIdle(session);
+      }
       this.started(session, track);
       return { started: true, position: 0 };
     }
@@ -110,12 +174,16 @@ export class MusicManager {
     if (!session?.player) return;
     const next = session.queue.shift() ?? null;
     session.current = next;
-    if (next) {
-      await session.player.play(next.query);
-      this.log.info({ serverId, title: next.title }, 'reproduciendo siguiente canción');
-      this.started(session, next);
-    } else {
-      this.ended(serverId);
+    try {
+      if (next) {
+        await session.player.play(next.query);
+        this.log.info({ serverId, title: next.title }, 'reproduciendo siguiente canción');
+        this.started(session, next);
+      } else {
+        this.ended(serverId);
+      }
+    } finally {
+      this.refreshIdle(session);
     }
   }
 
@@ -126,26 +194,34 @@ export class MusicManager {
     session.player.skip();
     const next = session.queue.shift() ?? null;
     session.current = next;
-    if (next) {
-      await session.player.play(next.query);
-      this.started(session, next);
-    } else {
-      this.ended(serverId);
+    try {
+      if (next) {
+        await session.player.play(next.query);
+        this.started(session, next);
+      } else {
+        this.ended(serverId);
+      }
+    } finally {
+      this.refreshIdle(session);
     }
     return next;
   }
 
   pause(serverId: string): boolean {
-    const player = this.sessions.get(serverId)?.player;
-    if (!player?.isPlaying || player.isPaused) return false;
+    const session = this.sessions.get(serverId);
+    const player = session?.player;
+    if (!session || !player?.isPlaying || player.isPaused) return false;
     player.pause();
+    this.refreshIdle(session);
     return true;
   }
 
   resume(serverId: string): boolean {
-    const player = this.sessions.get(serverId)?.player;
-    if (!player?.isPlaying || !player.isPaused) return false;
+    const session = this.sessions.get(serverId);
+    const player = session?.player;
+    if (!session || !player?.isPlaying || !player.isPaused) return false;
     player.resume();
+    this.refreshIdle(session);
     return true;
   }
 
@@ -157,6 +233,7 @@ export class MusicManager {
     session.current = null;
     session.queue = [];
     this.ended(serverId);
+    this.refreshIdle(session);
   }
 
   /** Quita una canción de la cola por su índice (1-based). */
@@ -171,6 +248,7 @@ export class MusicManager {
   async leave(serverId: string): Promise<void> {
     const session = this.sessions.get(serverId);
     if (!session) return;
+    this.clearIdle(session);
     await session.player?.disconnect();
     session.player = null;
     session.voiceChannelId = null;
@@ -194,6 +272,7 @@ export class MusicManager {
   private handleDisconnected(serverId: string): void {
     const session = this.sessions.get(serverId);
     if (!session) return;
+    this.clearIdle(session);
     session.player = null;
     session.voiceChannelId = null;
     session.current = null;
