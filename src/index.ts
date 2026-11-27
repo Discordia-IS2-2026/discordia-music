@@ -69,6 +69,13 @@ const main = async (): Promise<void> => {
       if (textChannelId) void panel.show(serverId, textChannelId, track);
     },
     onPlaybackEnded: (serverId) => void panel.retire(serverId),
+    idleTimeoutMs: config.voice.idleTimeoutSeconds * 1000,
+    onIdleLeft: (_serverId, textChannelId) => {
+      if (!textChannelId) return;
+      void gateway
+        .sendMessage(textChannelId, 'Salí del canal de voz porque no estaba sonando nada.')
+        .catch((err: unknown) => log.warn({ err }, 'no se pudo avisar la salida por inactividad'));
+    },
   });
 
   // Cache de nombres de autor para no pegarle a /users en cada comando.
